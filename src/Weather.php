@@ -361,15 +361,15 @@ class Weather {
 	private function transport(array $service): array {
 		$key = trim((string) ($service['key'] ?? ''));
 		if ($key !== '') return ['url'=>OpenWeather::ENDPOINT,'headers'=>[],'options'=>[],'query'=>['appid'=>$key]];
+		if (empty($service['active'])) return [];
 		$relay = (new \ficms\Client())->relay('openweather',$service);
 		return $relay ? $relay + ['query'=>[]] : [];
 	}
 
 	private function serviceConfig(): array {
-		if (!isset($_SERVER['TaskManager']) && class_exists('\ai\TaskManager')) $_SERVER['TaskManager'] = new \ai\TaskManager();
-		if (isset($_SERVER['TaskManager']) && method_exists($_SERVER['TaskManager'],'getServiceConfig')) return $_SERVER['TaskManager']->getServiceConfig('weather');
 		$key = trim((string) ($GLOBALS['site']['api_weather_key'] ?? ''));
-		return ['active'=>$key !== '','licensed'=>$key !== '','needskey'=>true,'userkey'=>true,'key'=>$key,'ordername'=>'weather'];
+		if ($key !== '') return ['active'=>(int) ($GLOBALS['site']['api_weather'] ?? 1) !== 0,'licensed'=>true,'needskey'=>true,'userkey'=>true,'key'=>$key,'ordername'=>'weather'];
+		return \ficms\Services::get('weather');
 	}
 
 	private function normalizeConfig(array $config): array {
