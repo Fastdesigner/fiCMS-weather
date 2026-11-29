@@ -177,6 +177,17 @@ namespace {
 		unset($_SERVER['mcp_simulation_context']);
 		weatherCheck(\weather\Card::parse('Expired',$weather_cards['simulated']['card']['reference']) === [],'Ended simulation retained weather snapshot');
 		$GLOBALS['site']['api_weather_key'] = '';
+
+        \ficms\Files::writeJsonAtomic(SYSTEMPATH.'/config/services.json',['weather'=>['active'=>true]]);
+        \ficms\Services::reset();
+        weatherCheck($weather_cards['weather']->serviceStatus()['has_key']===1,'Booked service must use API relay without an installation key');
+        $GLOBALS['site']['api_weather_key']='own-key';
+        weatherCheck($weather_cards['weather']->serviceStatus()['userkey']===1,'Own key must take priority over booked service');
+        $GLOBALS['site']['api_weather_key']='';
+        \ficms\Files::writeJsonAtomic($weather_cards['weather']->cacheFile('hotel'),['version'=>2,'updated_at'=>$_SERVER['now'],'data'=>$weather_cards['forecast']]);
+        weatherCheck(!empty($weather_cards['weather']->forecast('hotel')['current']) && \ficms\Http::$calls===2,'Current cache must bridge rollout without a provider request');
+        \ficms\Files::writeJsonAtomic(SYSTEMPATH.'/config/services.json',[]);
+        \ficms\Services::reset();
 		weatherCheck(!\weather\Card::available() && \ficms\Http::$calls === 2,'Unavailable service advertised weather cards or called provider');
 		weatherCheck(str_contains(\weather\Card::html($weather_cards['node'],'en',true),'⚠ Wind warning'),'Inactive service removed historical weather facts');
 	} finally {
