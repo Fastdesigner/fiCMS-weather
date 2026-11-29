@@ -361,13 +361,14 @@ class Weather {
 	private function transport(array $service): array {
 		$key = trim((string) ($service['key'] ?? ''));
 		if ($key !== '') return ['url'=>OpenWeather::ENDPOINT,'headers'=>[],'options'=>[],'query'=>['appid'=>$key]];
+		if (empty($service['active'])) return [];
 		$relay = (new \ficms\Client())->relay('openweather',$service);
 		return $relay ? $relay + ['query'=>[]] : [];
 	}
 
 	private function serviceConfig(): array {
 		$key = trim((string) ($GLOBALS['site']['api_weather_key'] ?? ''));
-		if ($key !== '') return ['active'=>true,'licensed'=>true,'needskey'=>true,'userkey'=>true,'key'=>$key,'ordername'=>'weather'];
+		if ($key !== '') return ['active'=>(int) ($GLOBALS['site']['api_weather'] ?? 1) !== 0,'licensed'=>true,'needskey'=>true,'userkey'=>true,'key'=>$key,'ordername'=>'weather'];
 		return \ficms\Services::get('weather');
 	}
 

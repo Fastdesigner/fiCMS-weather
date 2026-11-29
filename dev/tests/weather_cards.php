@@ -190,6 +190,26 @@ namespace {
         \ficms\Services::reset();
 		weatherCheck(!\weather\Card::available() && \ficms\Http::$calls === 2,'Unavailable service advertised weather cards or called provider');
 		weatherCheck(str_contains(\weather\Card::html($weather_cards['node'],'en',true),'⚠ Wind warning'),'Inactive service removed historical weather facts');
+		foreach ([false,true] as $weather_cards['own_key']) foreach ([false,true] as $weather_cards['booked']) foreach ([null,0,1] as $weather_cards['switch']) {
+			$GLOBALS['site'] = $weather_cards['own_key'] ? ['api_weather_key'=>'fixture-key'] : [];
+			if ($weather_cards['switch'] !== null) $GLOBALS['site']['api_weather'] = $weather_cards['switch'];
+			\ficms\Files::writeJsonAtomic(SYSTEMPATH.'/config/services.json',$weather_cards['booked'] ? ['weather'=>['active'=>true]] : []);
+			\ficms\Services::reset();
+			$weather_cards['active'] = ($weather_cards['own_key'] || $weather_cards['booked']) && $weather_cards['switch'] !== 0;
+			$weather_cards['status'] = $weather_cards['weather']->serviceStatus();
+			weatherCheck($weather_cards['status']['active'] === (int) $weather_cards['active'],'Service activation ignores booking, own key or switch');
+			weatherCheck($weather_cards['status']['has_key'] === (int) ($weather_cards['own_key'] || $weather_cards['active']),'Inactive or unbooked relay advertised access');
+			weatherCheck(\weather\Card::available() === $weather_cards['active'],'Card availability ignores service activation');
+			$weather_cards['config'] = $weather_cards['weather']->getConfig();
+			$weather_cards['config']['locations'][0]['last_sync'] = 0;
+			weatherCheck($weather_cards['weather']->saveConfig($weather_cards['config']),'Service matrix config save failed');
+			$weather_cards['calls'] = \ficms\Http::$calls;
+			$weather_cards['weather']->cron();
+			$weather_cards['weather']->refreshLocation('hotel');
+			$weather_cards['weather']->forecast('hotel',['force'=>true]);
+			$weather_cards['weather']->forecastCustom(['lat'=>51,'lon'=>6],['force'=>true]);
+			weatherCheck(\ficms\Http::$calls - $weather_cards['calls'] === ($weather_cards['active'] ? 4 : 0),'Inactive service sent a request or active service lost transport');
+		}
 	} finally {
 		\ficms\Files::removeDirectory('plugins',true,true);
 		\ficms\Files::removeDirectory('system',true,true);
